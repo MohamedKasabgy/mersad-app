@@ -10,8 +10,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 2423,
-      "sha256": "6f4a92c2424a241de4d499957bd197f3ff88972d1cbdf8ecb21bde3757a21e11"
+      "bytes": 3382,
+      "sha256": "61d79892d8d963284f601f7aca9c7accb87171d893d453f522121cb9b857e196"
     },
     {
       "path": "SOURCE_PROVENANCE.json",
@@ -570,8 +570,8 @@
     },
     {
       "path": "lib/main.dart",
-      "bytes": 9998,
-      "sha256": "6693988723ed805cf2d0daeeadcb34b5ef033c2666d24edc2ebb60337886ab61"
+      "bytes": 11135,
+      "sha256": "0b6c6df893d54de0400289126374ec2960f34b71f8f23e65f8a4ac3850c317cc"
     },
     {
       "path": "lib/mobile_gateway.dart",
@@ -595,8 +595,8 @@
     },
     {
       "path": "lib/rider.dart",
-      "bytes": 40366,
-      "sha256": "f4aa6d6cd0c84f5fe04e563eddbd76ad164a67567c52853b0e2554f1c2d3982c"
+      "bytes": 41185,
+      "sha256": "6f1157c26b987e925290025c018fbeafbbf4127ce9bfc3a610fd377e0595b171"
     },
     {
       "path": "lib/rider_scene.dart",
@@ -605,8 +605,8 @@
     },
     {
       "path": "lib/state.dart",
-      "bytes": 37316,
-      "sha256": "3d049b8237631d3c49be863c853bc14afd62e39c1be9c2ee5cf7fada135d5cb1"
+      "bytes": 39475,
+      "sha256": "6295491cc3802809717d1719ac1434f8f8020591b9ae1981740dbf391e90c380"
     },
     {
       "path": "lib/telemetry_codec.dart",
@@ -630,8 +630,8 @@
     },
     {
       "path": "test/app_state_test.dart",
-      "bytes": 12486,
-      "sha256": "03ae8f4c55269685f02e56461d46d31bab1efdb7ab869dc13aec6c6230b161d3"
+      "bytes": 15417,
+      "sha256": "a880034d4439e73bd4d49d74b69080a5bc862bea22f0be9a20c4ee52d667b156"
     },
     {
       "path": "test/avatar_state_test.dart",

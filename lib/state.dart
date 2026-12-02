@@ -64,9 +64,14 @@ class DeliveryTrip {
 }
 
 class AppState extends ChangeNotifier {
-  AppState({this.persist = true, http.Client? client, MobileGateway? gateway})
-    : _client = client ?? http.Client(),
-      gateway = gateway ?? MobileGateway() {
+  AppState({
+    this.persist = true,
+    this.demoMode = const bool.fromEnvironment('MERSAD_DEMO'),
+    http.Client? client,
+    MobileGateway? gateway,
+  }) : _client = client ?? http.Client(),
+       gateway = gateway ?? MobileGateway() {
+    if (demoMode) return;
     this.gateway.onRecord = (record, capture, uncertainty) {
       final acceptedTrip = _acceptRecording ? activeTrip : null;
       final acceptedUser = userId;
@@ -100,6 +105,9 @@ class AppState extends ChangeNotifier {
     };
   }
   final bool persist;
+  final bool demoMode;
+  String get _preferencesKey => demoMode ? 'mersad.demo.v1' : 'mersad.local.v2';
+  String get _apiPrefix => demoMode ? '/demo/api' : '/api';
   final MobileGateway gateway;
   Future<void> _recording = Future.value();
   bool _flushing = false, _acceptRecording = true;
@@ -187,7 +195,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final epoch = _sessionEpoch;
     final uri = Uri.parse(
-      '${serverUrl.replaceFirst(RegExp(r'/+$'), '')}/api$path',
+      '${serverUrl.replaceFirst(RegExp(r'/+$'), '')}$_apiPrefix$path',
     );
     final response =
         await (method == 'POST'
@@ -246,7 +254,7 @@ class AppState extends ChangeNotifier {
     }
     final uri =
         Uri.parse(
-          '${serverUrl.replaceFirst(RegExp(r'/+$'), '')}/api/reports/export',
+          '${serverUrl.replaceFirst(RegExp(r'/+$'), '')}$_apiPrefix/reports/export',
         ).replace(
           queryParameters: {
             'type': reportType,
@@ -279,7 +287,7 @@ class AppState extends ChangeNotifier {
     if (!persist) return;
     final epoch = _sessionEpoch;
     try {
-      final raw = await SharedPreferencesAsync().getString('mersad.local.v2');
+      final raw = await SharedPreferencesAsync().getString(_preferencesKey);
       if (!_currentSession(epoch) || raw == null) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       token = j['token'] ?? '';
@@ -343,7 +351,7 @@ class AppState extends ChangeNotifier {
   Future<void> save() async {
     if (persist) {
       await SharedPreferencesAsync().setString(
-        'mersad.local.v2',
+        _preferencesKey,
         jsonEncode({
           'token': rememberSession ? token : '',
           'rememberSession': rememberSession,
@@ -424,6 +432,7 @@ class AppState extends ChangeNotifier {
 
   String get _biometricIssuer => serverUrl.replaceFirst(RegExp(r'/+$'), '');
   Future<void> signInBiometric({String? identifier}) async {
+    if (demoMode) throw StateError('Sign in with your Demo account password');
     final originalEpoch = _sessionEpoch;
     if (!await BiometricStore.supported()) {
       throw StateError(
@@ -593,8 +602,10 @@ class AppState extends ChangeNotifier {
     final nextTrips = (data[1] as List)
         .map((v) => DeliveryTrip.fromJson(Map<String, dynamic>.from(v)))
         .toList();
-    final finishedLocally = await gateway.pendingFinishes(owner);
-    final pending = await gateway.pendingCount(owner);
+    final finishedLocally = demoMode
+        ? <String>{}
+        : await gateway.pendingFinishes(owner);
+    final pending = demoMode ? 0 : await gateway.pendingCount(owner);
     if (!_currentSession(epoch)) return;
     companyRecords = (data[0] as List)
         .map((v) => Map<String, dynamic>.from(v))
@@ -671,6 +682,13 @@ class AppState extends ChangeNotifier {
     return trips.firstWhere((t) => t.id == data['id']);
   }
 
+  Future<DeliveryTrip> createDemoTrip() async {
+    if (!demoMode) throw StateError('Demo is unavailable');
+    final data = await api('/demo/trips', method: 'POST');
+    await refreshWorkspace();
+    return trips.firstWhere((trip) => trip.id == data['id']);
+  }
+
   Future<void> startTrip(DeliveryTrip trip) async {
     final epoch = _sessionEpoch, owner = userId;
     if (activeTrip?.id == trip.id) return;
@@ -678,8 +696,11 @@ class AppState extends ChangeNotifier {
       throw StateError('Finish the active trip first');
     }
     if (trip.complete) throw StateError('This trip is completed');
-    final started = DateTime.now().toUtc();
-    if (!previewMode) {
+    var started = DateTime.now().toUtc();
+    if (demoMode) {
+      final response = await api('/trips/${trip.id}/start', method: 'POST');
+      started = DateTime.parse(response['started_at'] as String);
+    } else if (!previewMode) {
       try {
         await api(
           '/trips/${trip.id}/start',
@@ -704,7 +725,7 @@ class AppState extends ChangeNotifier {
     trip.status = 'active';
     tripStarted = started;
     trip.record['started_at'] = started.toIso8601String();
-    if (gateway.supported && !previewMode) {
+    if (!demoMode && gateway.supported && !previewMode) {
       try {
         await gateway.startLocation(background: true);
       } catch (e) {
@@ -722,8 +743,13 @@ class AppState extends ChangeNotifier {
     await _recording;
     if (!_currentSession(epoch)) throw StateError('Account changed');
     final completed = DateTime.now().toUtc();
-    trip.record['completed_at'] = completed.toIso8601String();
-    if (!previewMode) {
+    if (!demoMode) trip.record['completed_at'] = completed.toIso8601String();
+    if (demoMode) {
+      final response = await api('/trips/${trip.id}/finish', method: 'POST');
+      if (!_currentSession(epoch)) throw StateError('Account changed');
+      trip.record['completed_at'] = response['completed_at'];
+      position = null;
+    } else if (!previewMode) {
       if (gateway.supported) {
         await gateway.enqueue(owner, trip.id, {
           'completed_at': completed.toIso8601String(),
@@ -745,7 +771,7 @@ class AppState extends ChangeNotifier {
     selectedTrip = trip;
     activeTrip = null;
     tripStarted = null;
-    await gateway.stopLocation();
+    if (!demoMode) await gateway.stopLocation();
     if (_currentSession(epoch)) await save();
   }
 
@@ -856,6 +882,30 @@ class AppState extends ChangeNotifier {
         DateTime.now().toUtc().difference(_lastMobileReceipt!).inMilliseconds <=
             3500;
     try {
+      if (demoMode) {
+        await refreshWorkspace();
+        final running = activeTrip;
+        if (!_currentSession(epoch)) return;
+        if (running == null) {
+          position = null;
+          return;
+        }
+        final detail = Map<String, dynamic>.from(
+          await api('/trips/${running.id}'),
+        );
+        if (!_currentSession(epoch) || activeTrip?.id != running.id) return;
+        final readings = detail['samples'] as List? ?? [];
+        if (selectedTrip?.id == running.id) tripDetail = detail;
+        final latest = readings.lastOrNull;
+        position = latest is Map
+            ? {
+                ...Map<String, dynamic>.from(latest),
+                'captured_at': latest['position_captured_at'],
+              }
+            : null;
+        serverAvailable = true;
+        return;
+      }
       if (gateway.supported) {
         if (!mobileFresh) {
           telemetry = null;
@@ -902,7 +952,7 @@ class AppState extends ChangeNotifier {
     } finally {
       _polling = false;
       if (_currentSession(epoch)) {
-        _selectPosition();
+        if (!demoMode) _selectPosition();
         notifyListeners();
       }
     }
@@ -1075,13 +1125,18 @@ class AppState extends ChangeNotifier {
       ? Map<String, dynamic>.from(telemetry!['status'] as Map)
       : null;
   bool get gpsFixed {
+    if (demoMode) {
+      return serverAvailable && activeTrip != null && position?['fix_ok'] == 1;
+    }
     final stamp = DateTime.tryParse(position?['captured_at']?.toString() ?? '');
     if (stamp == null) return false;
     final age = DateTime.now().toUtc().difference(stamp).inMilliseconds;
     return age >= -1000 && age <= 3000;
   }
 
-  String get gpsSourceLabel => !gpsFixed
+  String get gpsSourceLabel => demoMode && gpsFixed
+      ? 'Simulated location'
+      : !gpsFixed
       ? 'No fresh valid location'
       : position?['position_source'] == 'phone_gps'
       ? 'Phone GPS'

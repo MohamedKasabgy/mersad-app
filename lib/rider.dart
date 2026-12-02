@@ -176,7 +176,15 @@ class _RiderPageState extends State<RiderPage> {
 
   Future<void> openTrip(DeliveryTrip t) async {
     await s.loadTrip(t);
-    if (mounted) go(t.complete ? 'trip-summary' : 'trip-details');
+    if (mounted) {
+      go(
+        t.complete
+            ? 'trip-summary'
+            : s.demoMode && t.status == 'active'
+            ? 'trip-in-progress'
+            : 'trip-details',
+      );
+    }
   }
 
   Future<void> start() async {
@@ -954,11 +962,27 @@ class _RiderPageState extends State<RiderPage> {
       overlays: s.previewMode
           ? []
           : [
+              if (s.demoMode)
+                Positioned(
+                  left: 22,
+                  top: 164,
+                  width: 346,
+                  height: 46,
+                  child: FilledButton(
+                    onPressed: busy
+                        ? null
+                        : () => run(() async {
+                            final demoTrip = await s.createDemoTrip();
+                            if (mounted) await openTrip(demoTrip);
+                          }),
+                    child: const Text('New demo trip'),
+                  ),
+                ),
               Positioned(
                 left: 22,
-                top: 176,
+                top: s.demoMode ? 220 : 176,
                 width: 346,
-                height: 560,
+                height: s.demoMode ? 516 : 560,
                 child: liveTripRows(filtered),
               ),
             ],
@@ -1023,7 +1047,9 @@ class _RiderPageState extends State<RiderPage> {
         '60': t?.speedLimitKph?.toStringAsFixed(0) ?? '—',
         '3.1 km': t == null ? '—' : '${t.distance.toStringAsFixed(1)} km',
         '00:06:42': duration(tripDuration(t)),
-        'Connected': s.gpsFixed ? 'Connected' : 'Waiting',
+        'Connected': s.gpsFixed
+            ? (s.demoMode ? 'Simulated' : 'Connected')
+            : 'Waiting',
         'Connected_2':
             s.telemetryAvailable && s.deviceStatus?['imu_connected'] == true
             ? 'Connected'

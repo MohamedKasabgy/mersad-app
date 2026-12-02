@@ -63,7 +63,97 @@ class ConnectedMemoryGateway extends MemoryGateway {
   }
 }
 
+class DemoGateway extends MemoryGateway {
+  @override
+  Future<void> startLocation({bool background = false}) async {
+    fail('Demo must not request phone location');
+  }
+
+  @override
+  Future<void> connect(String id) async {
+    fail('Demo must not connect to Bluetooth');
+  }
+
+  @override
+  Future<void> enqueue(
+    String user,
+    String trip,
+    Map<String, dynamic> payload, {
+    String kind = 'sample',
+  }) async {
+    fail('Demo must not use the hardware sample queue');
+  }
+}
+
 void main() {
+  test(
+    'Demo starts and finishes with server samples and no hardware',
+    () async {
+      final sample = {
+        'captured_at': '2026-12-02T09:00:12Z',
+        'position_captured_at': '2026-12-02T09:00:12Z',
+        'latitude': 21.61,
+        'longitude': 39.14,
+        'speed_mps': 15,
+        'fix_ok': 1,
+      };
+      final trip = {
+        'id': 'demo-trip',
+        'pickup': 'Demo start',
+        'destination': 'Demo finish',
+        'state': 'planned',
+      'distance_m': 0,
+      };
+      final requests = <String>[];
+      final state =
+          AppState(
+              persist: false,
+              demoMode: true,
+              gateway: DemoGateway(),
+              client: MockClient((request) async {
+                final path = request.url.path;
+                requests.add(path);
+                expect(path, startsWith('/demo/api/'));
+                final result = switch (path) {
+                  '/demo/api/demo/trips' => trip,
+                  '/demo/api/trips' => [trip],
+                  '/demo/api/trips/demo-trip/start' =>
+                    trip..addAll({
+                      'state': 'active',
+                      'started_at': '2026-12-02T09:00:00Z',
+                    }),
+                  '/demo/api/trips/demo-trip' => {
+                    ...trip,
+                    'samples': [sample],
+                  },
+                  '/demo/api/trips/demo-trip/finish' =>
+                    trip..addAll({
+                      'state': 'completed',
+                      'completed_at': '2026-12-02T09:00:25Z',
+                    }),
+                  '/demo/api/analytics' => <String, dynamic>{},
+                  _ => [],
+                };
+                return http.Response(jsonEncode(result), 200);
+              }),
+            )
+            ..token = 'isolated-test-session'
+            ..userId = 'demo-rider-1';
+      addTearDown(state.dispose);
+
+      await state.startTrip(await state.createDemoTrip());
+      await state.connectTelemetry();
+      expect(state.speedKph, 54);
+      expect(state.gpsSourceLabel, 'Simulated location');
+      expect(state.tripDetail['samples'], [sample]);
+      await state.finishTrip();
+      expect(state.activeTrip, isNull);
+      expect(state.selectedTrip!.complete, true);
+      expect(requests, contains('/demo/api/trips/demo-trip/finish'));
+      expect(requests, isNot(contains('/demo/api/trips/demo-trip/samples')));
+    },
+  );
+
   test(
     'selecting the current device preserves running telemetry polling',
     () async {

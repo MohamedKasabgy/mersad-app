@@ -20,7 +20,9 @@ Future<void> runMersad() async {
     if (state.token.isNotEmpty) {
       await state.connectTelemetry();
     }
-    if (state.activeTrip != null && state.gateway.supported) {
+    if (!state.demoMode &&
+        state.activeTrip != null &&
+        state.gateway.supported) {
       try {
         await state.enablePhoneGps();
       } catch (e) {
@@ -127,6 +129,14 @@ class _MersadAppState extends State<MersadApp> {
         if (!publicPages.contains(screen) &&
             (widget.state.token.isEmpty || widget.state.role != entryRole)) {
           return '/$entryRole/login';
+        }
+        if (widget.state.demoMode &&
+            const {
+              'my-device',
+              'connect-device',
+              'device-connected',
+            }.contains(screen)) {
+          return '/rider/my-trips';
         }
         return null;
       },
@@ -245,7 +255,35 @@ class _MersadAppState extends State<MersadApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'MERSAD',
+    title: widget.state.demoMode ? 'MERSAD Demo' : 'MERSAD',
+    builder: (context, child) {
+      if (!widget.state.demoMode) return child!;
+      return Column(
+        children: [
+          Material(
+            color: C.purple,
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 12,
+                  ),
+                  child: Text(
+                    'Demo · Simulated trips',
+                    textAlign: TextAlign.center,
+                    style: tx(13, color: Colors.white, weight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: child!),
+        ],
+      );
+    },
     debugShowCheckedModeBanner: false,
     routerConfig: router,
     theme: ThemeData(

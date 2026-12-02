@@ -30,3 +30,24 @@ No original-device flash backups, signed app, account data, recordings or databa
 After this repository was separated: **53 tests passed**, covering fixed product routing, role rejection, authentication lifecycle and shared contracts. Login and the own product page were rendered at 320, 375, 414, 768, 1024, 1280 and 1440 px. `flutter analyze --no-pub` reported no issues. An unsigned iOS release build passed; it is not signed or install-ready. Android was not built.
 
 See `VERIFICATION.json`, `SOURCE_PROVENANCE.json` and `SOURCE_INVENTORY.json` for exact scope and hashes. Existing hardware/golden acceptance from the combined project is not presented as post-split testing. Local build/test logs live under ignored `.validation/`.
+
+## Team Demo
+
+Check out the `demo` branch of the [backend](https://github.com/MohamedKasabgy/mersad-backend/tree/demo)
+and run its `./run-demo.sh` as documented. On the phone, use a host that is
+reachable from the phone's network.
+
+```sh
+flutter run --dart-define=MERSAD_DEMO=true --dart-define=API_BASE=http://your-mac.local:8767
+```
+
+Choose one of the five rider logins from the backend's private
+`data/demo/accounts.json`. Open **Trips → New demo trip → Generate Route →
+Start Trip**. Let the simulation run for 25 seconds to capture the full
+speed, braking, and stop sequence. Tap **End Trip** to finish. Each rider
+can repeat the scenario independently. The Demo build uses a distinct
+API namespace and a separate local session key.
+
+Flutter uses the configured signing team for physical iPhones. This
+build uses the app's configured bundle ID. If you need both builds on
+the same phone, first assign the Demo build a distinct bundle ID in Xcode.
