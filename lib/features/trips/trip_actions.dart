@@ -23,7 +23,7 @@ extension _RiderTripActionParts on _RiderPageState {
   }
 
   Future<void> _featureStart() async {
-    var t = trip;
+    final t = trip;
 
     if (t == null) {
       throw StateError('No assigned trip is available');
@@ -62,14 +62,14 @@ extension _RiderTripActionParts on _RiderPageState {
       return;
     }
 
-    if (!s.previewMode && t.hasDestinationCoordinates &&
-        (t.estimatedDistanceM == null || t.estimatedDurationS == null)) {
-      t = await s.prepareTripRoute(t);
-    }
+    // Route estimates are optional: GPS or routing failures must not prevent
+    // recording a trip with the connected device. Estimates load on trip open.
     await s.startTrip(t);
-    await s.connectTelemetry();
-
     if (mounted) go('trip-in-progress');
+    // The trip has started. Refreshing the server must not hold its screen closed.
+    unawaited(s.connectTelemetry().catchError((Object e) {
+      s.lastError = readableError(e);
+    }));
   }
 
   Future<void> _featureFinish() async {
