@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mersad_app/state.dart';
+import 'package:mersad_app/state/app_state.dart';
 
 import 'app_state_test.dart' show MemoryGateway;
 

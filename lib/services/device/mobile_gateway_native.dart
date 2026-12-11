@@ -7,7 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
-import 'telemetry_codec.dart';
+import '../telemetry/telemetry_codec.dart';
 
 class MobileGateway {
   MobileGateway({FlutterReactiveBle? ble}) {
@@ -64,10 +64,10 @@ class MobileGateway {
     final ready = await ble.statusStream
         .firstWhere(
           (s) =>
-              s == BleStatus.ready ||
-              s == BleStatus.unauthorized ||
-              s == BleStatus.poweredOff,
-        )
+      s == BleStatus.ready ||
+          s == BleStatus.unauthorized ||
+          s == BleStatus.poweredOff,
+    )
         .timeout(const Duration(seconds: 15));
     if (_disposed) throw StateError('Gateway is closed');
     final connectedAfterStatus = _connectedScanResult();
@@ -84,17 +84,17 @@ class MobileGateway {
         .scanForDevices(withServices: [service], scanMode: ScanMode.lowLatency)
         .listen(
           (d) {
-            if (_disposed) return;
-            found[d.id] = {
-              'id': d.id,
-              'name': d.name.isEmpty ? 'MERSAD-ESP32' : d.name,
-              'rssi': d.rssi,
-            };
-          },
-          onError: (Object e) {
-            bleMessage = e.toString();
-          },
-        );
+        if (_disposed) return;
+        found[d.id] = {
+          'id': d.id,
+          'name': d.name.isEmpty ? 'MERSAD-ESP32' : d.name,
+          'rssi': d.rssi,
+        };
+      },
+      onError: (Object e) {
+        bleMessage = e.toString();
+      },
+    );
     await Future<void>.delayed(const Duration(seconds: 7));
     await sub.cancel();
     if (_disposed) throw StateError('Gateway is closed');
@@ -139,113 +139,121 @@ class MobileGateway {
     try {
       final connection = ble
           .connectToDevice(
-            id: id,
-            servicesWithCharacteristicsToDiscover: {
-              service: [rx, tx],
-            },
-            connectionTimeout: const Duration(seconds: 15),
-          )
+        id: id,
+        servicesWithCharacteristicsToDiscover: {
+          service: [rx, tx],
+        },
+        connectionTimeout: const Duration(seconds: 15),
+      )
           .listen(
             (update) {
-              if (!_current(generation)) return;
-              if (update.connectionState == DeviceConnectionState.connected) {
-                if (_rx != null) return;
-                // Install session resources synchronously. A delayed pairing/sync
-                // operation must never recreate a timer after disconnect.
-                bleConnected = true;
-                bleMessage = 'Pairing; waiting for device data…';
-                _rx = QualifiedCharacteristic(
-                  deviceId: id,
-                  serviceId: service,
-                  characteristicId: rx,
-                );
-                final notify = QualifiedCharacteristic(
-                  deviceId: id,
-                  serviceId: service,
-                  characteristicId: tx,
-                );
-                final notifications = ble
-                    .subscribeToCharacteristic(notify)
-                    .listen(
-                      (bytes) {
-                        if (!_current(generation)) return;
-                        final received = DateTime.now().toUtc();
-                        for (final r in _framer.add(bytes)) {
-                          if (!_current(generation)) return;
-                          if (r['event'] == 'clock') {
-                            if (_clock.accept(r, received)) {
-                              _markReady(generation, completed);
-                            }
-                            continue;
-                          }
-                          if (r['event'] != 'status' ||
-                              r['ms'] is! num ||
-                              r['boot_id'] is! String) {
-                            continue;
-                          }
-                          _lastBle = received;
-                          final capture = _clock.timestamp(
-                            (r['ms'] as num).toInt(),
-                            r['boot_id'] as String,
-                            received,
-                          );
-                          _markReady(generation, completed);
-                          onRecord?.call(r, capture, _clock.uncertaintyMs);
-                        }
-                      },
-                      onError: (Object e) {
-                        _failSession(
-                          generation,
-                          'Bluetooth data interrupted',
-                          e,
-                        );
-                      },
-                      onDone: () {
-                        _failSession(
-                          generation,
-                          'Bluetooth data stream closed',
-                        );
-                      },
-                    );
-                if (!_current(generation)) {
-                  unawaited(notifications.cancel());
-                  return;
-                }
-                _notifications = notifications;
-                _syncTimer?.cancel();
-                _syncTimer = Timer.periodic(const Duration(seconds: 60), (_) {
-                  if (_current(generation)) {
-                    unawaited(_sync(generation).catchError((Object _) {}));
+          if (!_current(generation)) return;
+          if (update.connectionState == DeviceConnectionState.connected) {
+            if (_rx != null) return;
+            // Install session resources synchronously. A delayed pairing/sync
+            // operation must never recreate a timer after disconnect.
+            bleConnected = true;
+            bleMessage = 'Pairing; waiting for device data…';
+            _rx = QualifiedCharacteristic(
+              deviceId: id,
+              serviceId: service,
+              characteristicId: rx,
+            );
+            final notify = QualifiedCharacteristic(
+              deviceId: id,
+              serviceId: service,
+              characteristicId: tx,
+            );
+            final notifications = ble
+                .subscribeToCharacteristic(notify)
+                .listen(
+                  (bytes) {
+                if (!_current(generation)) return;
+                final received = DateTime.now().toUtc();
+                for (final r in _framer.add(bytes)) {
+                  if (!_current(generation)) return;
+                  if (r['event'] == 'clock') {
+                    if (_clock.accept(r, received)) {
+                      _markReady(generation, completed);
+                    }
+                    continue;
                   }
-                });
-                unawaited(_initialSync(generation));
-                onChanged?.call();
-              } else if (update.connectionState ==
-                  DeviceConnectionState.disconnected) {
-                _failSession(generation, 'Device disconnected');
+                  if (r['event'] != 'status' ||
+                      r['ms'] is! num ||
+                      r['boot_id'] is! String) {
+                    continue;
+                  }
+                  _lastBle = received;
+                  final capture = _clock.timestamp(
+                    (r['ms'] as num).toInt(),
+                    r['boot_id'] as String,
+                    received,
+                  );
+                  _markReady(generation, completed);
+                  onRecord?.call(r, capture, _clock.uncertaintyMs);
+                }
+              },
+              onError: (Object e) {
+                _failSession(
+                  generation,
+                  'Bluetooth data interrupted',
+                  e,
+                );
+              },
+              onDone: () {
+                _failSession(
+                  generation,
+                  'Bluetooth data stream closed',
+                );
+              },
+            );
+            if (!_current(generation)) {
+              unawaited(notifications.cancel());
+              return;
+            }
+            _notifications = notifications;
+            _syncTimer?.cancel();
+            _syncTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+              if (_current(generation)) {
+                unawaited(_sync(generation).catchError((Object _) {}));
               }
-            },
-            onError: (Object e) {
-              _failSession(generation, 'Bluetooth connection failed', e);
-            },
-            onDone: () {
-              _failSession(generation, 'Bluetooth connection closed');
-            },
-          );
+            });
+            unawaited(_initialSync(generation));
+            onChanged?.call();
+          } else if (update.connectionState ==
+              DeviceConnectionState.disconnected) {
+            _failSession(generation, 'Device disconnected');
+          }
+        },
+        onError: (Object e) {
+          _failSession(generation, 'Bluetooth connection failed', e);
+        },
+        onDone: () {
+          _failSession(generation, 'Bluetooth connection closed');
+        },
+      );
       if (!_current(generation)) {
         unawaited(connection.cancel());
       } else {
         _connection = connection;
       }
       // Bonding consent and encrypted notification delivery are part of readiness.
-      await completed.future.timeout(const Duration(seconds: 20));
+      // 45s instead of 20s: the first connection shows the iPhone's
+      // "Bluetooth Pairing Request" and the ESP32 needs time to send its first
+      // data, so 20s often ran out on the first try.
+      await completed.future.timeout(const Duration(seconds: 45));
       if (!_current(generation)) throw StateError('Connection superseded');
-    } catch (_) {
+    } catch (e) {
       if (_current(generation)) {
         await _closeSession(
           manual: false,
           reconnect: true,
           message: 'Device data unavailable; reconnecting…',
+        );
+      }
+      if (e is TimeoutException) {
+        throw StateError(
+          'The device did not send data in time. Make sure it is on and near the phone, then tap Connect again.',
         );
       }
       rethrow;
@@ -289,7 +297,7 @@ class MobileGateway {
     _reconnectTimer?.cancel();
     if (_retries >= 5) {
       bleMessage =
-          'Device unavailable. Tap Find Bluetooth Device to reconnect.';
+      'Device unavailable. Tap Find Bluetooth Device to reconnect.';
       onChanged?.call();
       return;
     }
@@ -338,19 +346,19 @@ class MobileGateway {
     await _location?.cancel();
     final LocationSettings settings = Platform.isIOS
         ? AppleSettings(
-            accuracy: LocationAccuracy.bestForNavigation,
-            distanceFilter: 0,
-            activityType: ActivityType.automotiveNavigation,
-            pauseLocationUpdatesAutomatically: false,
-            showBackgroundLocationIndicator: background,
-            allowBackgroundLocationUpdates: background,
-          )
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 0,
+      activityType: ActivityType.automotiveNavigation,
+      pauseLocationUpdatesAutomatically: false,
+      showBackgroundLocationIndicator: background,
+      allowBackgroundLocationUpdates: background,
+    )
         : const LocationSettings(
-            accuracy: LocationAccuracy.bestForNavigation,
-            distanceFilter: 0,
-          );
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 0,
+    );
     _location = Geolocator.getPositionStream(locationSettings: settings).listen(
-      (p) {
+          (p) {
         phoneGps = {
           'captured_at': p.timestamp.toUtc().toIso8601String(),
           'time_source': 'phone',
@@ -466,11 +474,11 @@ class MobileGateway {
   }
 
   Future<void> enqueue(
-    String user,
-    String trip,
-    Map<String, dynamic> payload, {
-    String kind = 'sample',
-  }) async {
+      String user,
+      String trip,
+      Map<String, dynamic> payload, {
+        String kind = 'sample',
+      }) async {
     if (!supported) return;
     await (await _db()).insert('pending', {
       'user_id': user,
@@ -482,14 +490,14 @@ class MobileGateway {
 
   Future<List<Map<String, dynamic>>> pending(String user) async => supported
       ? (await (await _db()).query(
-              'pending',
-              where: 'user_id=?',
-              whereArgs: [user],
-              orderBy: 'id',
-              limit: 100,
-            ))
-            .map((r) => {...r, 'body': jsonDecode(r['payload'] as String)})
-            .toList()
+    'pending',
+    where: 'user_id=?',
+    whereArgs: [user],
+    orderBy: 'id',
+    limit: 100,
+  ))
+      .map((r) => {...r, 'body': jsonDecode(r['payload'] as String)})
+      .toList()
       : [];
   Future<void> acknowledge(List<int> ids) async {
     if (ids.isEmpty || !supported) return;
@@ -502,20 +510,20 @@ class MobileGateway {
 
   Future<int> pendingCount(String user) async => supported
       ? Sqflite.firstIntValue(
-              await (await _db()).rawQuery(
-                'SELECT COUNT(*) FROM pending WHERE user_id=?',
-                [user],
-              ),
-            ) ??
-            0
+    await (await _db()).rawQuery(
+      'SELECT COUNT(*) FROM pending WHERE user_id=?',
+      [user],
+    ),
+  ) ??
+      0
       : 0;
   Future<Set<String>> pendingFinishes(String user) async => supported
       ? (await (await _db()).query(
-          'pending',
-          columns: ['trip_id'],
-          where: 'user_id=? AND kind=?',
-          whereArgs: [user, 'finish'],
-        )).map((r) => r['trip_id'] as String).toSet()
+    'pending',
+    columns: ['trip_id'],
+    where: 'user_id=? AND kind=?',
+    whereArgs: [user, 'finish'],
+  )).map((r) => r['trip_id'] as String).toSet()
       : {};
   Future<void> dispose() async {
     _disposed = true;

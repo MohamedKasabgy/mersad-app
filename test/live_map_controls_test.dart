@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mersad_app/live_map.dart';
+import 'package:mersad_app/core/widgets/maps/live_map.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

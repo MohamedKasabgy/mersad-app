@@ -14,11 +14,11 @@ class MobileGateway {
   Future<void> stopLocation() async {}
   Future<void> disconnect() async {}
   Future<void> enqueue(
-    String user,
-    String trip,
-    Map<String, dynamic> payload, {
-    String kind = 'sample',
-  }) async {}
+      String user,
+      String trip,
+      Map<String, dynamic> payload, {
+        String kind = 'sample',
+      }) async {}
   Future<List<Map<String, dynamic>>> pending(String user) async => [];
   Future<void> acknowledge(List<int> ids) async {}
   Future<int> pendingCount(String user) async => 0;

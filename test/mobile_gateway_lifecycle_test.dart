@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mersad_app/mobile_gateway_native.dart';
+import 'package:mersad_app/services/device/mobile_gateway_native.dart';
 
 class BleSession {
   BleSession(this.id);

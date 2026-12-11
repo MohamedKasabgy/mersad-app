@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mersad_app/mobile_gateway.dart';
-import 'package:mersad_app/rider.dart';
-import 'package:mersad_app/state.dart';
+import 'package:mersad_app/services/device/mobile_gateway.dart';
+import 'package:mersad_app/features/rider/rider_page.dart';
+import 'package:mersad_app/state/app_state.dart';
 
 class _NoopQueue extends MobileGateway {
   @override

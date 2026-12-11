@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mersad_app/telemetry_codec.dart';
+import 'package:mersad_app/services/telemetry/telemetry_codec.dart';
 
 void main() {
   test(

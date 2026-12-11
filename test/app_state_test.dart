@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mersad_app/mobile_gateway.dart';
-import 'package:mersad_app/state.dart';
+import 'package:mersad_app/services/device/mobile_gateway.dart';
+import 'package:mersad_app/state/app_state.dart';
 
 class MemoryGateway extends MobileGateway {
   final rows = <Map<String, dynamic>>[];
@@ -22,11 +22,11 @@ class MemoryGateway extends MobileGateway {
   Future<void> dispose() async {}
   @override
   Future<void> enqueue(
-    String user,
-    String trip,
-    Map<String, dynamic> payload, {
-    String kind = 'sample',
-  }) async {
+      String user,
+      String trip,
+      Map<String, dynamic> payload, {
+        String kind = 'sample',
+      }) async {
     rows.add({
       'id': next++,
       'user_id': user,
@@ -55,8 +55,13 @@ class MemoryGateway extends MobileGateway {
 
 class ConnectedMemoryGateway extends MemoryGateway {
   int connectionRequests = 0;
+
+  @override
+  bool bleConnected = true;
+
   @override
   String? get connectedDeviceId => 'connected-board';
+
   @override
   Future<void> connect(String id) async {
     connectionRequests++;
@@ -66,7 +71,7 @@ class ConnectedMemoryGateway extends MemoryGateway {
 void main() {
   test(
     'selecting the current device preserves running telemetry polling',
-    () async {
+        () async {
       final gateway = ConnectedMemoryGateway();
       var apiRequests = 0;
       final state = AppState(
@@ -95,7 +100,7 @@ void main() {
   test('offline trip uploads start, samples and finish in order without crossing accounts', () async {
     var online = false;
     final writes = <String>[];
-    final gateway = MemoryGateway();
+    final gateway = ConnectedMemoryGateway()..bleConnected = true;
     final client = MockClient((request) async {
       if (!online) throw http.ClientException('offline');
       writes.add(request.url.path);
@@ -112,6 +117,13 @@ void main() {
     state.token = 'token';
     state.userId = 'rider1';
     state.role = 'rider';
+
+    // Simulate a connected MERSAD device for offline synchronization.
+    state.pairedDeviceId = 'connected-board';
+    state.deviceLinked = true;
+    state.telemetryAvailable = true;
+    state.transport = 'ble';
+
     final trip = DeliveryTrip('trip1', 'Company', 'A', 'B', 0);
     await state.startTrip(trip);
     await state.startTrip(
@@ -178,7 +190,7 @@ void main() {
   });
   test(
     'delayed account A refresh and trip detail cannot overwrite account B',
-    () async {
+        () async {
       final heldCompanies = Completer<http.Response>();
       final heldTrip = Completer<http.Response>();
       final client = MockClient((request) async {
@@ -276,7 +288,7 @@ void main() {
 
   test(
     'logout invalidates delayed authentication before its first await',
-    () async {
+        () async {
       final login = Completer<http.Response>();
       final state = AppState(
         persist: false,
@@ -285,10 +297,10 @@ void main() {
       );
       final authentication = state
           .authenticate(
-            role: 'rider',
-            email: 'a@example.com',
-            password: 'password-A',
-          )
+        role: 'rider',
+        email: 'a@example.com',
+        password: 'password-A',
+      )
           .catchError((Object _) {});
       await state.logout();
       login.complete(
@@ -337,7 +349,7 @@ void main() {
   });
   test(
     'stale or disconnected sensor data does not become a valid location',
-    () {
+        () {
       final state = AppState(persist: false);
       state.telemetry = {
         'status': {
@@ -356,7 +368,7 @@ void main() {
   );
   test(
     'configured trip speed limit reaches backend and survives trip parsing',
-    () async {
+        () async {
       final client = MockClient((r) async {
         if (r.method == 'POST') {
           final body = jsonDecode(r.body);
@@ -382,9 +394,9 @@ void main() {
         return http.Response(jsonEncode(body), 200);
       });
       final state =
-          AppState(persist: false, client: client, gateway: MemoryGateway())
-            ..token = 'test'
-            ..userId = 'rider';
+      AppState(persist: false, client: client, gateway: MemoryGateway())
+        ..token = 'test'
+        ..userId = 'rider';
       final trip = await state.createTrip('A', 'B', speedLimitKph: 60);
       expect(trip.speedLimitKph, 60);
       expect(DeliveryTrip.fromJson(trip.toJson()).speedLimitKph, 60);
@@ -393,7 +405,7 @@ void main() {
   );
   test(
     'external fix indicator expires even when last status reports fresh PVT',
-    () async {
+        () async {
       final gateway = MemoryGateway();
       final state = AppState(persist: false, gateway: gateway);
       gateway.onRecord!(

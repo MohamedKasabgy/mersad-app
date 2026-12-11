@@ -1,14 +1,14 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mersad_app/main.dart';
-import 'package:mersad_app/auth.dart';
-import 'package:mersad_app/rider.dart';
-import 'package:mersad_app/state.dart';
+import 'package:mersad_app/features/authentication/auth_page.dart';
+import 'package:mersad_app/features/rider/rider_page.dart';
+import 'package:mersad_app/state/app_state.dart';
 
 void main() {
   testWidgets('standalone rider-app renders its own product page', (

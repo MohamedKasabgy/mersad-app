@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mersad_app/profile_photo.dart';
+import 'package:mersad_app/features/profile/profile_photo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mersad_app/state.dart';
+import 'package:mersad_app/state/app_state.dart';
 
 const channel = MethodChannel('com.mersad/biometric');
 const fakeCredential =

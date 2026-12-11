@@ -85,11 +85,11 @@ class ClockMapper {
 }
 
 Map<String, dynamic>? chooseGps(
-  Map<String, dynamic>? external,
-  Map<String, dynamic>? phone,
-  DateTime sampleTime, {
-  String? previousSource,
-}) {
+    Map<String, dynamic>? external,
+    Map<String, dynamic>? phone,
+    DateTime sampleTime, {
+      String? previousSource,
+    }) {
   bool usable(Map<String, dynamic>? g) {
     if (g == null ||
         g['fix_ok'] != true ||
@@ -122,7 +122,7 @@ Map<String, dynamic>? chooseGps(
   if (candidates.isEmpty) return null;
   final entries = candidates.entries.toList()
     ..sort(
-      (a, b) => (a.value['horizontal_accuracy_m'] as num).compareTo(
+          (a, b) => (a.value['horizontal_accuracy_m'] as num).compareTo(
         b.value['horizontal_accuracy_m'] as num,
       ),
     );
@@ -138,14 +138,14 @@ Map<String, dynamic>? chooseGps(
   final speedAccuracy = selected.value['speed_accuracy_mps'];
   final speedValid =
       speed is num &&
-      speed.isFinite &&
-      speed >= 0 &&
-      speed <= 150 &&
-      (speedAccuracy == null ||
-          (speedAccuracy is num &&
-              speedAccuracy.isFinite &&
-              speedAccuracy >= 0 &&
-              speedAccuracy <= 2));
+          speed.isFinite &&
+          speed >= 0 &&
+          speed <= 150 &&
+          (speedAccuracy == null ||
+              (speedAccuracy is num &&
+                  speedAccuracy.isFinite &&
+                  speedAccuracy >= 0 &&
+                  speedAccuracy <= 2));
   return {
     ...selected.value,
     'position_source': selected.key,
@@ -154,9 +154,9 @@ Map<String, dynamic>? chooseGps(
 }
 
 Map<String, dynamic> externalGps(
-  Map<String, dynamic> status,
-  DateTime capture,
-) {
+    Map<String, dynamic> status,
+    DateTime capture,
+    ) {
   final age = (status['pvt_age_ms'] as num? ?? -1).toInt();
   final valid = status['fix_ok'] == true && age >= 0 && age <= 2500;
   final parsedUtc = status['gps_time_valid'] == true
@@ -166,9 +166,9 @@ Map<String, dynamic> externalGps(
   final accuracy = status['gps_time_accuracy_ms'];
   return {
     'captured_at':
-        (utc ?? capture.subtract(Duration(milliseconds: age < 0 ? 0 : age)))
-            .toUtc()
-            .toIso8601String(),
+    (utc ?? capture.subtract(Duration(milliseconds: age < 0 ? 0 : age)))
+        .toUtc()
+        .toIso8601String(),
     'time_source': utc == null ? 'receipt_age' : 'gps_utc',
     'time_accuracy_ms': accuracy is num && accuracy >= 0 ? accuracy : null,
     'fix_ok': valid,
